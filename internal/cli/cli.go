@@ -1,0 +1,64 @@
+package cli
+
+import (
+	"flag"
+	"os"
+	"strings"
+)
+
+type Config struct {
+	CPE        string
+	CPEVersion string
+	MinScore   float64
+	Delay      int
+	Timeout    int
+	APIKey     string
+	JSON       bool
+	Output     string
+	NoColor    bool
+	Quiet      bool
+	Version    bool
+}
+
+func Parse(args []string) (*Config, error) {
+	set := flag.NewFlagSet("crater", flag.ContinueOnError)
+	config := &Config{}
+	set.StringVar(&config.CPE, "cpe", "", "a single CPE to look up instead of imprint input")
+	set.StringVar(&config.CPEVersion, "cpe-version", "", "version to inject into --cpe")
+	set.Float64Var(&config.MinScore, "min", 0, "minimum CVSS base score to report")
+	set.IntVar(&config.Delay, "delay", 6, "seconds between NVD requests")
+	set.IntVar(&config.Timeout, "timeout", 30, "per-request timeout in seconds")
+	set.StringVar(&config.APIKey, "api-key", os.Getenv("NVD_API_KEY"), "NVD API key")
+	set.BoolVar(&config.JSON, "json", false, "write results as JSON")
+	set.StringVar(&config.Output, "o", "", "write output to a file")
+	set.BoolVar(&config.NoColor, "nc", false, "disable coloured output")
+	set.BoolVar(&config.Quiet, "q", false, "suppress the banner")
+	set.BoolVar(&config.Version, "version", false, "print the version and exit")
+	if err := set.Parse(partition(args)); err != nil {
+		return nil, err
+	}
+	if config.APIKey != "" && config.Delay == 6 {
+		config.Delay = 1
+	}
+	return config, nil
+}
+
+func partition(args []string) []string {
+	valueFlags := map[string]bool{
+		"cpe": true, "cpe-version": true, "min": true, "delay": true,
+		"timeout": true, "api-key": true, "o": true,
+	}
+	var flagArgs []string
+	for index := 0; index < len(args); index++ {
+		token := args[index]
+		if strings.HasPrefix(token, "-") && token != "-" {
+			flagArgs = append(flagArgs, token)
+			name := strings.TrimLeft(token, "-")
+			if !strings.Contains(name, "=") && valueFlags[name] && index+1 < len(args) {
+				index++
+				flagArgs = append(flagArgs, args[index])
+			}
+		}
+	}
+	return flagArgs
+}

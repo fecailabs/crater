@@ -1,0 +1,94 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/fecailabs/crater/internal/banner"
+	"github.com/fecailabs/crater/internal/cli"
+	"github.com/fecailabs/crater/internal/cpe"
+	"github.com/fecailabs/crater/internal/input"
+	"github.com/fecailabs/crater/internal/nvd"
+	"github.com/fecailabs/crater/internal/output"
+	"github.com/fecailabs/crater/internal/scan"
+)
+
+const version = "0.1.0"
+
+func main() {
+	config, err := cli.Parse(os.Args[1:])
+	if err != nil {
+		os.Exit(2)
+	}
+
+	if config.Version {
+		fmt.Println(version)
+		return
+	}
+
+	color := !config.NoColor && os.Getenv("NO_COLOR") == ""
+	if !config.Quiet {
+		fmt.Fprintln(os.Stderr, banner.Render(version, color))
+	}
+
+	components, err := collect(config)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
+	if len(components) == 0 {
+		fmt.Fprintln(os.Stderr, "error: no component with a CPE and version (pass imprint JSON on stdin or --cpe)")
+		os.Exit(2)
+	}
+
+	client := nvd.NewClient(time.Duration(config.Timeout)*time.Second, config.APIKey)
+	findings := scan.Run(context.Background(), client, components, scan.Options{
+		Delay:       time.Duration(config.Delay) * time.Second,
+		MinSeverity: config.MinScore,
+	})
+
+	writer := os.Stdout
+	if config.Output != "" {
+		file, createErr := os.Create(config.Output)
+		if createErr != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", createErr)
+			os.Exit(1)
+		}
+		defer file.Close()
+		writer = file
+	}
+
+	if config.JSON {
+		if writeErr := output.WriteJSON(writer, findings); writeErr != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", writeErr)
+			os.Exit(1)
+		}
+		return
+	}
+	output.PrintNormal(writer, findings, color && config.Output == "")
+}
+
+func collect(config *cli.Config) ([]input.Component, error) {
+	if config.CPE != "" {
+		item, ok := cpe.Parse(config.CPE)
+		if !ok {
+			return nil, fmt.Errorf("invalid cpe: %s", config.CPE)
+		}
+		versionValue := config.CPEVersion
+		if versionValue == "" {
+			versionValue = item.Version
+		}
+		return []input.Component{{
+			Name:    item.Product,
+			Version: versionValue,
+			CPE:     config.CPE,
+		}}, nil
+	}
+	info, err := os.Stdin.Stat()
+	if err != nil || info.Mode()&os.ModeCharDevice != 0 {
+		return nil, nil
+	}
+	return input.FromImprint(os.Stdin)
+}
