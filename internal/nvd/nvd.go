@@ -84,10 +84,28 @@ type apiCvss struct {
 }
 
 func (c *Client) QueryByCPE(ctx context.Context, cpeName string) ([]CVE, error) {
+	params := url.Values{}
+	params.Set("cpeName", cpeName)
+	return c.query(ctx, params)
+}
+
+func (c *Client) QueryByVirtual(ctx context.Context, matchString string) ([]CVE, error) {
+	params := url.Values{}
+	params.Set("virtualMatchString", matchString)
+	return c.query(ctx, params)
+}
+
+func (c *Client) QueryByKeyword(ctx context.Context, keyword string) ([]CVE, error) {
+	params := url.Values{}
+	params.Set("keywordSearch", keyword)
+	return c.query(ctx, params)
+}
+
+func (c *Client) query(ctx context.Context, params url.Values) ([]CVE, error) {
 	var out []CVE
 	start := 0
 	for {
-		page, total, err := c.fetchPage(ctx, cpeName, start)
+		page, total, err := c.fetchPage(ctx, params, start)
 		if err != nil {
 			return nil, err
 		}
@@ -106,9 +124,13 @@ func (c *Client) QueryByCPE(ctx context.Context, cpeName string) ([]CVE, error) 
 	return out, nil
 }
 
-func (c *Client) fetchPage(ctx context.Context, cpeName string, start int) ([]CVE, int, error) {
+func (c *Client) fetchPage(ctx context.Context, params url.Values, start int) ([]CVE, int, error) {
 	query := url.Values{}
-	query.Set("cpeName", cpeName)
+	for key, values := range params {
+		for _, value := range values {
+			query.Add(key, value)
+		}
+	}
 	query.Set("resultsPerPage", fmt.Sprintf("%d", pageSize))
 	query.Set("startIndex", fmt.Sprintf("%d", start))
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+query.Encode(), nil)

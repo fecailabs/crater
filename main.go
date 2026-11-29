@@ -35,23 +35,33 @@ func main() {
 		fmt.Fprintln(os.Stderr, banner.Render(version, color))
 	}
 
-	components, err := collect(config)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\n", err)
-		os.Exit(1)
-	}
-	if len(components) == 0 {
-		fmt.Fprintln(os.Stderr, "error: no component with a CPE and version (pass imprint JSON on stdin or --cpe)")
-		os.Exit(2)
-	}
-
 	ctx := context.Background()
 	timeout := time.Duration(config.Timeout) * time.Second
 	client := nvd.NewClient(timeout, config.APIKey)
-	findings := scan.Run(ctx, client, components, scan.Options{
-		Delay:       time.Duration(config.Delay) * time.Second,
-		MinSeverity: config.MinScore,
-	})
+
+	var findings []scan.Finding
+	if config.Keyword != "" || config.Product != "" || config.Vendor != "" {
+		finding, queryErr := queryDirect(ctx, client, config)
+		if queryErr != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", queryErr)
+			os.Exit(1)
+		}
+		findings = []scan.Finding{finding}
+	} else {
+		components, collectErr := collect(config)
+		if collectErr != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", collectErr)
+			os.Exit(1)
+		}
+		if len(components) == 0 {
+			fmt.Fprintln(os.Stderr, "error: no component with a CPE and version (pass imprint JSON on stdin, --cpe, --product, --vendor or --keyword)")
+			os.Exit(2)
+		}
+		findings = scan.Run(ctx, client, components, scan.Options{
+			Delay:       time.Duration(config.Delay) * time.Second,
+			MinSeverity: config.MinScore,
+		})
+	}
 
 	if !config.NoEnrich {
 		httpClient := &http.Client{Timeout: timeout}
@@ -94,6 +104,46 @@ func main() {
 	if config.ExitCode && scan.HasActionable(findings) {
 		os.Exit(2)
 	}
+}
+
+func queryDirect(ctx context.Context, client *nvd.Client, config *cli.Config) (scan.Finding, error) {
+	label := directLabel(config)
+	var cves []nvd.CVE
+	var err error
+	if config.Keyword != "" {
+		cves, err = client.QueryByKeyword(ctx, config.Keyword)
+	} else {
+		cves, err = client.QueryByVirtual(ctx, buildVirtual(config))
+	}
+	if err != nil {
+		return scan.Finding{}, err
+	}
+	finding := scan.Finding{Component: input.Component{Name: label}, Query: label}
+	for _, cve := range cves {
+		if cve.Score >= config.MinScore {
+			finding.CVEs = append(finding.CVEs, cve)
+		}
+	}
+	return finding, nil
+}
+
+func buildVirtual(config *cli.Config) string {
+	item := cpe.Item{Part: "*", Vendor: config.Vendor, Product: config.Product}
+	return item.WithVersion(config.CPEVersion).String()
+}
+
+func directLabel(config *cli.Config) string {
+	if config.Keyword != "" {
+		return "keyword:" + config.Keyword
+	}
+	name := config.Product
+	if name == "" {
+		name = config.Vendor
+	}
+	if config.CPEVersion != "" {
+		name += " " + config.CPEVersion
+	}
+	return name
 }
 
 func collect(config *cli.Config) ([]input.Component, error) {

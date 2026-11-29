@@ -9,6 +9,9 @@ import (
 type Config struct {
 	CPE           string
 	CPEVersion    string
+	Vendor        string
+	Product       string
+	Keyword       string
 	MinScore      float64
 	Delay         int
 	Timeout       int
@@ -28,7 +31,10 @@ func Parse(args []string) (*Config, error) {
 	set := flag.NewFlagSet("crater", flag.ContinueOnError)
 	config := &Config{}
 	set.StringVar(&config.CPE, "cpe", "", "a single CPE to look up instead of imprint input")
-	set.StringVar(&config.CPEVersion, "cpe-version", "", "version to inject into --cpe")
+	set.StringVar(&config.CPEVersion, "cpe-version", "", "version to inject into --cpe, --product or --vendor")
+	set.StringVar(&config.Vendor, "vendor", "", "search by vendor name instead of a full CPE")
+	set.StringVar(&config.Product, "product", "", "search by product name instead of a full CPE")
+	set.StringVar(&config.Keyword, "keyword", "", "free-text keyword search against NVD")
 	set.Float64Var(&config.MinScore, "min", 0, "minimum CVSS base score to report")
 	set.IntVar(&config.Delay, "delay", 6, "seconds between NVD requests")
 	set.IntVar(&config.Timeout, "timeout", 30, "per-request timeout in seconds")
@@ -53,7 +59,8 @@ func Parse(args []string) (*Config, error) {
 
 func partition(args []string) []string {
 	valueFlags := map[string]bool{
-		"cpe": true, "cpe-version": true, "min": true, "delay": true,
+		"cpe": true, "cpe-version": true, "vendor": true, "product": true,
+		"keyword": true, "min": true, "delay": true,
 		"timeout": true, "api-key": true, "o": true,
 	}
 	var flagArgs []string
