@@ -7,17 +7,21 @@ import (
 )
 
 type Config struct {
-	CPE        string
-	CPEVersion string
-	MinScore   float64
-	Delay      int
-	Timeout    int
-	APIKey     string
-	JSON       bool
-	Output     string
-	NoColor    bool
-	Quiet      bool
-	Version    bool
+	CPE           string
+	CPEVersion    string
+	MinScore      float64
+	Delay         int
+	Timeout       int
+	APIKey        string
+	NoEnrich      bool
+	NoExploits    bool
+	ExploitedOnly bool
+	ExitCode      bool
+	JSON          bool
+	Output        string
+	NoColor       bool
+	Quiet         bool
+	Version       bool
 }
 
 func Parse(args []string) (*Config, error) {
@@ -29,6 +33,10 @@ func Parse(args []string) (*Config, error) {
 	set.IntVar(&config.Delay, "delay", 6, "seconds between NVD requests")
 	set.IntVar(&config.Timeout, "timeout", 30, "per-request timeout in seconds")
 	set.StringVar(&config.APIKey, "api-key", os.Getenv("NVD_API_KEY"), "NVD API key")
+	set.BoolVar(&config.NoEnrich, "no-enrich", false, "skip KEV, EPSS and exploit enrichment")
+	set.BoolVar(&config.NoExploits, "no-exploits", false, "skip the Exploit-DB lookup")
+	set.BoolVar(&config.ExploitedOnly, "exploited", false, "only report CVEs that are known-exploited or have a public exploit")
+	set.BoolVar(&config.ExitCode, "exit-code", false, "exit non-zero when a known-exploited or critical CVE is found")
 	set.BoolVar(&config.JSON, "json", false, "write results as JSON")
 	set.StringVar(&config.Output, "o", "", "write output to a file")
 	set.BoolVar(&config.NoColor, "nc", false, "disable coloured output")

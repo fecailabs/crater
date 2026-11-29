@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- CISA KEV enrichment, flagging CVEs that are known to be exploited in the wild.
+- FIRST EPSS enrichment, adding each CVE's exploitation probability.
+- Exploit-DB enrichment, linking public exploits for a CVE.
+- CWE weakness identifiers from the NVD record.
+- Risk-based ordering (known-exploited, then exploit-available, then EPSS, then CVSS),
+  an `--exploited` filter, an `--exit-code` mode and `--no-enrich` / `--no-exploits`
+  switches. Enrichment feeds are cached locally for offline reuse.
+
 ## [0.1.0]
 
 ### Added

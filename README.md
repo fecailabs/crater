@@ -12,9 +12,11 @@
 
 crater turns detected technologies into known vulnerabilities. It takes a product and
 version — as a CPE, or straight from [imprint](https://github.com/fecailabs/imprint)'s
-output — and matches it against the National Vulnerability Database (NVD), returning the
-CVEs that affect that version with their CVSS score and severity. Written in Go, it ships
-as one static binary and runs keyless.
+output — and matches it against the National Vulnerability Database (NVD), then enriches
+each CVE with the signals that tell you which ones actually matter: CISA **KEV**
+(known-exploited in the wild), **EPSS** (exploitation probability), public **exploits**
+from Exploit-DB, and the **CWE** weakness type. Findings are ranked by real-world risk,
+not just CVSS. Written in Go, it ships as one static binary and runs keyless.
 
 ## The chain
 
@@ -62,6 +64,13 @@ Only high-impact findings, as JSON:
 imprint example.com -json | crater --min 7.0 -json -o cves.json
 ```
 
+Only vulnerabilities with a public exploit or known to be exploited, failing the command
+when one is found (useful in CI):
+
+```bash
+imprint example.com -json | crater --exploited --exit-code
+```
+
 ## Rate limit and API key
 
 crater queries the public NVD API, which is keyless but rate-limited. A free
@@ -80,6 +89,10 @@ imprint example.com -json | crater
 | `--cpe <CPE>` | Look up a single CPE instead of reading imprint input |
 | `--cpe-version <V>` | Version to inject into `--cpe` |
 | `--min <SCORE>` | Minimum CVSS base score to report |
+| `--exploited` | Only report CVEs that are known-exploited (KEV) or have a public exploit |
+| `--no-exploits` | Skip the Exploit-DB lookup |
+| `--no-enrich` | Skip KEV, EPSS and exploit enrichment (NVD only) |
+| `--exit-code` | Exit non-zero when a known-exploited or critical CVE is found |
 | `--delay <SECS>` | Seconds between NVD requests (default: 6, or 1 with a key) |
 | `--timeout <SECS>` | Per-request timeout (default: 30) |
 | `--api-key <KEY>` | NVD API key (or `NVD_API_KEY`) |
@@ -91,12 +104,29 @@ imprint example.com -json | crater
 
 ## Output
 
-Terminal output lists, per technology, each matching CVE with its CVSS score, severity
-and a short summary, highest score first. JSON output is an array of findings, each with
-the component, the CPE query used and the full CVE list.
+Terminal output lists, per technology, each matching CVE with its CVSS score and severity,
+a `KEV` badge when it is known to be exploited, `exploit:n` when public exploits exist,
+`epss:p%` for the exploitation probability, and a short summary. Findings are ordered by
+real-world risk: known-exploited first, then exploit-available, then EPSS, then CVSS. JSON
+output is an array of findings, each with the component, the CPE query used and the full
+enriched CVE list (including CWE identifiers and exploit URLs).
 
-Matching requires a CPE; technologies that imprint reports without one are skipped. CVE
-data comes from the NVD, a U.S. government work in the public domain.
+Enrichment data is cached locally (KEV and Exploit-DB for a day), so repeat runs are fast
+and mostly offline.
+
+## Data sources and accuracy
+
+- **NVD** (CVE and CPE data) — a U.S. government work in the public domain.
+- **CISA KEV** — the Known Exploited Vulnerabilities catalog.
+- **FIRST EPSS** — the Exploit Prediction Scoring System.
+- **Exploit-DB** — public exploit references.
+
+Matching requires a CPE; technologies that imprint reports without one are skipped.
+
+crater matches by product and version, so results are advisory. A detected version may
+have been patched without a version bump — for example by a distribution backport — in
+which case a reported CVE may already be fixed. Confirm findings against the target's
+actual patch level before acting on them.
 
 ## Legal notice
 

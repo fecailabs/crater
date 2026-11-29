@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"time"
 
 	"github.com/fecailabs/crater/internal/banner"
 	"github.com/fecailabs/crater/internal/cli"
 	"github.com/fecailabs/crater/internal/cpe"
+	"github.com/fecailabs/crater/internal/enrich"
 	"github.com/fecailabs/crater/internal/input"
 	"github.com/fecailabs/crater/internal/nvd"
 	"github.com/fecailabs/crater/internal/output"
@@ -43,11 +45,31 @@ func main() {
 		os.Exit(2)
 	}
 
-	client := nvd.NewClient(time.Duration(config.Timeout)*time.Second, config.APIKey)
-	findings := scan.Run(context.Background(), client, components, scan.Options{
+	ctx := context.Background()
+	timeout := time.Duration(config.Timeout) * time.Second
+	client := nvd.NewClient(timeout, config.APIKey)
+	findings := scan.Run(ctx, client, components, scan.Options{
 		Delay:       time.Duration(config.Delay) * time.Second,
 		MinSeverity: config.MinScore,
 	})
+
+	if !config.NoEnrich {
+		httpClient := &http.Client{Timeout: timeout}
+		enricher := enrich.New(ctx, httpClient, scan.CollectIDs(findings), enrich.Options{
+			KEV:      true,
+			EPSS:     true,
+			Exploits: !config.NoExploits,
+		})
+		for findingIndex := range findings {
+			for cveIndex := range findings[findingIndex].CVEs {
+				enricher.Apply(&findings[findingIndex].CVEs[cveIndex])
+			}
+		}
+		scan.Prioritize(findings)
+	}
+	if config.ExploitedOnly {
+		scan.FilterExploited(findings)
+	}
 
 	writer := os.Stdout
 	if config.Output != "" {
@@ -65,9 +87,13 @@ func main() {
 			fmt.Fprintf(os.Stderr, "error: %v\n", writeErr)
 			os.Exit(1)
 		}
-		return
+	} else {
+		output.PrintNormal(writer, findings, color && config.Output == "")
 	}
-	output.PrintNormal(writer, findings, color && config.Output == "")
+
+	if config.ExitCode && scan.HasActionable(findings) {
+		os.Exit(2)
+	}
 }
 
 func collect(config *cli.Config) ([]input.Component, error) {

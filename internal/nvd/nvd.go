@@ -17,13 +17,19 @@ const endpoint = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 const pageSize = 200
 
 type CVE struct {
-	ID         string   `json:"id"`
-	Severity   string   `json:"severity,omitempty"`
-	Score      float64  `json:"score,omitempty"`
-	Vector     string   `json:"vector,omitempty"`
-	Published  string   `json:"published,omitempty"`
-	Summary    string   `json:"summary,omitempty"`
-	References []string `json:"references,omitempty"`
+	ID             string   `json:"id"`
+	Severity       string   `json:"severity,omitempty"`
+	Score          float64  `json:"score,omitempty"`
+	Vector         string   `json:"vector,omitempty"`
+	CWE            []string `json:"cwe,omitempty"`
+	Published      string   `json:"published,omitempty"`
+	Summary        string   `json:"summary,omitempty"`
+	References     []string `json:"references,omitempty"`
+	KnownExploited bool     `json:"knownExploited,omitempty"`
+	KevDateAdded   string   `json:"kevDateAdded,omitempty"`
+	EPSS           float64  `json:"epss,omitempty"`
+	EPSSPercentile float64  `json:"epssPercentile,omitempty"`
+	Exploits       []string `json:"exploits,omitempty"`
 }
 
 type Client struct {
@@ -60,6 +66,12 @@ type apiCVE struct {
 	References []struct {
 		URL string `json:"url"`
 	} `json:"references"`
+	Weaknesses []struct {
+		Description []struct {
+			Lang  string `json:"lang"`
+			Value string `json:"value"`
+		} `json:"description"`
+	} `json:"weaknesses"`
 }
 
 type apiCvss struct {
@@ -155,6 +167,7 @@ func convert(raw apiCVE) CVE {
 		Severity:  severity,
 		Score:     score,
 		Vector:    vector,
+		CWE:       weaknesses(raw),
 		Published: raw.Published,
 		Summary:   description(raw),
 	}
@@ -182,6 +195,20 @@ func severity(raw apiCVE) (float64, string, string) {
 		return m.CvssData.BaseScore, strings.ToUpper(m.BaseSeverity), m.CvssData.VectorString
 	}
 	return 0, "", ""
+}
+
+func weaknesses(raw apiCVE) []string {
+	seen := make(map[string]bool)
+	var out []string
+	for _, weakness := range raw.Weaknesses {
+		for _, entry := range weakness.Description {
+			if entry.Lang == "en" && strings.HasPrefix(entry.Value, "CWE-") && !seen[entry.Value] {
+				seen[entry.Value] = true
+				out = append(out, entry.Value)
+			}
+		}
+	}
+	return out
 }
 
 func description(raw apiCVE) string {

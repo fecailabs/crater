@@ -64,15 +64,44 @@ func printCVE(writer io.Writer, cve nvd.CVE, color bool) {
 	score := fmt.Sprintf("%.1f", cve.Score)
 	sev := strings.ToUpper(cve.Severity)
 	summary := cve.Summary
-	if len(summary) > 100 {
-		summary = summary[:100] + "..."
+	if len(summary) > 90 {
+		summary = summary[:90] + "..."
 	}
+	tags := tagsOf(cve, color)
 	if color {
-		fmt.Fprintf(writer, "  %s%-16s%s %s%s %s%s  %s%s%s\n",
-			bold, cve.ID, reset, severityColor(cve.Severity), score, sev, reset, dim, summary, reset)
+		fmt.Fprintf(writer, "  %s%-16s%s %s%-4s %-8s%s %s %s%s%s\n",
+			bold, cve.ID, reset, severityColor(cve.Severity), score, sev, reset, tags, dim, summary, reset)
 	} else {
-		fmt.Fprintf(writer, "  %-16s %s %-8s %s\n", cve.ID, score, sev, summary)
+		fmt.Fprintf(writer, "  %-16s %-4s %-8s %s %s\n", cve.ID, score, sev, plainTags(cve), summary)
 	}
+}
+
+func tagsOf(cve nvd.CVE, color bool) string {
+	var parts []string
+	if cve.KnownExploited {
+		parts = append(parts, red+bold+"KEV"+reset)
+	}
+	if len(cve.Exploits) > 0 {
+		parts = append(parts, orange+fmt.Sprintf("exploit:%d", len(cve.Exploits))+reset)
+	}
+	if cve.EPSS > 0 {
+		parts = append(parts, "\x1b[35m"+fmt.Sprintf("epss:%.0f%%", cve.EPSS*100)+reset)
+	}
+	return strings.Join(parts, " ")
+}
+
+func plainTags(cve nvd.CVE) string {
+	var parts []string
+	if cve.KnownExploited {
+		parts = append(parts, "KEV")
+	}
+	if len(cve.Exploits) > 0 {
+		parts = append(parts, fmt.Sprintf("exploit:%d", len(cve.Exploits)))
+	}
+	if cve.EPSS > 0 {
+		parts = append(parts, fmt.Sprintf("epss:%.0f%%", cve.EPSS*100))
+	}
+	return strings.Join(parts, " ")
 }
 
 func line(writer io.Writer, text, colorCode string, color bool) {
