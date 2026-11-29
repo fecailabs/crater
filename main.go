@@ -77,6 +77,9 @@ func main() {
 		}
 		scan.Prioritize(findings)
 	}
+
+	scan.Filter(findings, filterOptions(config))
+
 	if config.ExploitedOnly {
 		scan.FilterExploited(findings)
 	}
@@ -104,6 +107,21 @@ func main() {
 	if config.ExitCode && scan.HasActionable(findings) {
 		os.Exit(2)
 	}
+}
+
+func filterOptions(config *cli.Config) scan.FilterOptions {
+	options := scan.FilterOptions{MinEPSS: config.MinEPSS}
+	if config.Severity != "" {
+		options.Severities = scan.SeveritySet(config.Severity)
+	}
+	if config.Since != "" {
+		if parsed, err := time.Parse("2006-01-02", config.Since); err == nil {
+			options.Since = parsed
+		}
+	} else if config.Age > 0 {
+		options.Since = time.Now().AddDate(0, 0, -config.Age)
+	}
+	return options
 }
 
 func queryDirect(ctx context.Context, client *nvd.Client, config *cli.Config) (scan.Finding, error) {

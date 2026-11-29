@@ -13,6 +13,10 @@ type Config struct {
 	Product       string
 	Keyword       string
 	MinScore      float64
+	MinEPSS       float64
+	Severity      string
+	Since         string
+	Age           int
 	Delay         int
 	Timeout       int
 	APIKey        string
@@ -36,6 +40,10 @@ func Parse(args []string) (*Config, error) {
 	set.StringVar(&config.Product, "product", "", "search by product name instead of a full CPE")
 	set.StringVar(&config.Keyword, "keyword", "", "free-text keyword search against NVD")
 	set.Float64Var(&config.MinScore, "min", 0, "minimum CVSS base score to report")
+	set.Float64Var(&config.MinEPSS, "epss", 0, "minimum EPSS probability to report (0 to 1)")
+	set.StringVar(&config.Severity, "severity", "", "comma-separated severity labels to keep (e.g. critical,high)")
+	set.StringVar(&config.Since, "since", "", "only CVEs published on or after this date (YYYY-MM-DD)")
+	set.IntVar(&config.Age, "age", 0, "only CVEs published within this many days")
 	set.IntVar(&config.Delay, "delay", 6, "seconds between NVD requests")
 	set.IntVar(&config.Timeout, "timeout", 30, "per-request timeout in seconds")
 	set.StringVar(&config.APIKey, "api-key", os.Getenv("NVD_API_KEY"), "NVD API key")
@@ -60,7 +68,8 @@ func Parse(args []string) (*Config, error) {
 func partition(args []string) []string {
 	valueFlags := map[string]bool{
 		"cpe": true, "cpe-version": true, "vendor": true, "product": true,
-		"keyword": true, "min": true, "delay": true,
+		"keyword": true, "min": true, "epss": true, "severity": true,
+		"since": true, "age": true, "delay": true,
 		"timeout": true, "api-key": true, "o": true,
 	}
 	var flagArgs []string
