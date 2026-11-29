@@ -95,13 +95,20 @@ func main() {
 		writer = file
 	}
 
-	if config.JSON {
-		if writeErr := output.WriteJSON(writer, findings); writeErr != nil {
-			fmt.Fprintf(os.Stderr, "error: %v\n", writeErr)
-			os.Exit(1)
-		}
-	} else {
+	var writeErr error
+	switch {
+	case config.JSON:
+		writeErr = output.WriteJSON(writer, findings)
+	case config.CSV:
+		writeErr = output.WriteCSV(writer, findings)
+	case config.SARIF:
+		writeErr = output.WriteSARIF(writer, findings)
+	default:
 		output.PrintNormal(writer, findings, color && config.Output == "")
+	}
+	if writeErr != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", writeErr)
+		os.Exit(1)
 	}
 
 	if config.ExitCode && scan.HasActionable(findings) {

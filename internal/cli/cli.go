@@ -25,6 +25,8 @@ type Config struct {
 	ExploitedOnly bool
 	ExitCode      bool
 	JSON          bool
+	CSV           bool
+	SARIF         bool
 	Output        string
 	NoColor       bool
 	Quiet         bool
@@ -52,6 +54,8 @@ func Parse(args []string) (*Config, error) {
 	set.BoolVar(&config.ExploitedOnly, "exploited", false, "only report CVEs that are known-exploited or have a public exploit")
 	set.BoolVar(&config.ExitCode, "exit-code", false, "exit non-zero when a known-exploited or critical CVE is found")
 	set.BoolVar(&config.JSON, "json", false, "write results as JSON")
+	set.BoolVar(&config.CSV, "csv", false, "write results as CSV")
+	set.BoolVar(&config.SARIF, "sarif", false, "write results as SARIF 2.1.0")
 	set.StringVar(&config.Output, "o", "", "write output to a file")
 	set.BoolVar(&config.NoColor, "nc", false, "disable coloured output")
 	set.BoolVar(&config.Quiet, "q", false, "suppress the banner")
