@@ -58,10 +58,28 @@ A single CPE and version directly:
 crater --cpe "cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*" --cpe-version 1.20.0
 ```
 
+By product or vendor, without building a CPE:
+
+```bash
+crater --vendor apache --product http_server --cpe-version 2.4.49
+```
+
+By free-text keyword:
+
+```bash
+crater --keyword heartbleed
+```
+
 Only high-impact findings, as JSON:
 
 ```bash
 imprint example.com -json | crater --min 7.0 -json -o cves.json
+```
+
+Critical CVEs with a high EPSS, published in the last year, as SARIF for code scanning:
+
+```bash
+crater --product openssl --severity critical --epss 0.5 --age 365 --sarif -o crater.sarif
 ```
 
 Only vulnerabilities with a public exploit or known to be exploited, failing the command
@@ -87,8 +105,15 @@ imprint example.com -json | crater
 | Option | Description |
 |--------|-------------|
 | `--cpe <CPE>` | Look up a single CPE instead of reading imprint input |
-| `--cpe-version <V>` | Version to inject into `--cpe` |
+| `--cpe-version <V>` | Version to inject into `--cpe`, `--product` or `--vendor` |
+| `--vendor <NAME>` | Search by vendor name instead of a full CPE |
+| `--product <NAME>` | Search by product name instead of a full CPE |
+| `--keyword <TEXT>` | Free-text keyword search against NVD |
 | `--min <SCORE>` | Minimum CVSS base score to report |
+| `--epss <P>` | Minimum EPSS probability to report (0 to 1) |
+| `--severity <LIST>` | Comma-separated severity labels to keep (e.g. `critical,high`) |
+| `--since <DATE>` | Only CVEs published on or after this date (`YYYY-MM-DD`) |
+| `--age <DAYS>` | Only CVEs published within this many days |
 | `--exploited` | Only report CVEs that are known-exploited (KEV) or have a public exploit |
 | `--no-exploits` | Skip the Exploit-DB lookup |
 | `--no-enrich` | Skip KEV, EPSS and exploit enrichment (NVD only) |
@@ -97,6 +122,8 @@ imprint example.com -json | crater
 | `--timeout <SECS>` | Per-request timeout (default: 30) |
 | `--api-key <KEY>` | NVD API key (or `NVD_API_KEY`) |
 | `-json` | Write results as JSON |
+| `--csv` | Write results as CSV |
+| `--sarif` | Write results as SARIF 2.1.0 |
 | `-o <FILE>` | Write output to a file |
 | `-nc` | Disable coloured output |
 | `-q` | Suppress the banner |
