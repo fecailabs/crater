@@ -2,11 +2,15 @@ package nvd
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -33,14 +37,18 @@ type CVE struct {
 }
 
 type Client struct {
-	http   *http.Client
-	apiKey string
+	http     *http.Client
+	apiKey   string
+	cacheDir string
+	offline  bool
 }
 
-func NewClient(timeout time.Duration, apiKey string) *Client {
+func NewClient(timeout time.Duration, apiKey, cacheDir string, offline bool) *Client {
 	return &Client{
-		http:   &http.Client{Timeout: timeout},
-		apiKey: apiKey,
+		http:     &http.Client{Timeout: timeout},
+		apiKey:   apiKey,
+		cacheDir: cacheDir,
+		offline:  offline,
 	}
 }
 
@@ -102,6 +110,9 @@ func (c *Client) QueryByKeyword(ctx context.Context, keyword string) ([]CVE, err
 }
 
 func (c *Client) query(ctx context.Context, params url.Values) ([]CVE, error) {
+	if c.offline {
+		return c.loadCache(params)
+	}
 	var out []CVE
 	start := 0
 	for {
@@ -121,7 +132,45 @@ func (c *Client) query(ctx context.Context, params url.Values) ([]CVE, error) {
 		}
 		return out[a].ID > out[b].ID
 	})
+	c.saveCache(params, out)
 	return out, nil
+}
+
+func cacheKey(params url.Values) string {
+	sum := sha256.Sum256([]byte(params.Encode()))
+	return hex.EncodeToString(sum[:])
+}
+
+func (c *Client) loadCache(params url.Values) ([]CVE, error) {
+	if c.cacheDir == "" {
+		return nil, fmt.Errorf("offline mode requires a cache directory")
+	}
+	data, err := os.ReadFile(filepath.Join(c.cacheDir, cacheKey(params)+".json"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []CVE
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *Client) saveCache(params url.Values, cves []CVE) {
+	if c.cacheDir == "" {
+		return
+	}
+	if err := os.MkdirAll(c.cacheDir, 0o755); err != nil {
+		return
+	}
+	data, err := json.Marshal(cves)
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(c.cacheDir, cacheKey(params)+".json"), data, 0o644)
 }
 
 func (c *Client) fetchPage(ctx context.Context, params url.Values, start int) ([]CVE, int, error) {

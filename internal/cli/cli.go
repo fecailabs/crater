@@ -20,6 +20,8 @@ type Config struct {
 	Delay         int
 	Timeout       int
 	APIKey        string
+	CacheDir      string
+	Offline       bool
 	NoEnrich      bool
 	NoExploits    bool
 	ExploitedOnly bool
@@ -49,6 +51,8 @@ func Parse(args []string) (*Config, error) {
 	set.IntVar(&config.Delay, "delay", 6, "seconds between NVD requests")
 	set.IntVar(&config.Timeout, "timeout", 30, "per-request timeout in seconds")
 	set.StringVar(&config.APIKey, "api-key", os.Getenv("NVD_API_KEY"), "NVD API key")
+	set.StringVar(&config.CacheDir, "cache", "", "directory for the local NVD response cache")
+	set.BoolVar(&config.Offline, "offline", false, "answer only from the local cache, no network")
 	set.BoolVar(&config.NoEnrich, "no-enrich", false, "skip KEV, EPSS and exploit enrichment")
 	set.BoolVar(&config.NoExploits, "no-exploits", false, "skip the Exploit-DB lookup")
 	set.BoolVar(&config.ExploitedOnly, "exploited", false, "only report CVEs that are known-exploited or have a public exploit")
@@ -74,7 +78,7 @@ func partition(args []string) []string {
 		"cpe": true, "cpe-version": true, "vendor": true, "product": true,
 		"keyword": true, "min": true, "epss": true, "severity": true,
 		"since": true, "age": true, "delay": true,
-		"timeout": true, "api-key": true, "o": true,
+		"timeout": true, "api-key": true, "cache": true, "o": true,
 	}
 	var flagArgs []string
 	for index := 0; index < len(args); index++ {

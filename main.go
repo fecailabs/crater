@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/fecailabs/crater/internal/banner"
@@ -37,7 +38,7 @@ func main() {
 
 	ctx := context.Background()
 	timeout := time.Duration(config.Timeout) * time.Second
-	client := nvd.NewClient(timeout, config.APIKey)
+	client := nvd.NewClient(timeout, config.APIKey, cacheDirectory(config.CacheDir), config.Offline)
 
 	var findings []scan.Finding
 	if config.Keyword != "" || config.Product != "" || config.Vendor != "" {
@@ -192,4 +193,15 @@ func collect(config *cli.Config) ([]input.Component, error) {
 		return nil, nil
 	}
 	return input.FromImprint(os.Stdin)
+}
+
+func cacheDirectory(override string) string {
+	if override != "" {
+		return override
+	}
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(base, "crater", "nvd")
 }

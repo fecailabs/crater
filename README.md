@@ -89,6 +89,17 @@ when one is found (useful in CI):
 imprint example.com -json | crater --exploited --exit-code
 ```
 
+## Offline use
+
+Every online lookup is cached to disk (under the user cache directory, or `--cache <DIR>`).
+Run the queries you need once while connected, then repeat them with `--offline` on an
+air-gapped host to answer purely from that cache:
+
+```bash
+crater --product openssl --cache ./nvd
+crater --product openssl --cache ./nvd --offline
+```
+
 ## Rate limit and API key
 
 crater queries the public NVD API, which is keyless but rate-limited. A free
@@ -121,6 +132,8 @@ imprint example.com -json | crater
 | `--delay <SECS>` | Seconds between NVD requests (default: 6, or 1 with a key) |
 | `--timeout <SECS>` | Per-request timeout (default: 30) |
 | `--api-key <KEY>` | NVD API key (or `NVD_API_KEY`) |
+| `--cache <DIR>` | Directory for the local NVD response cache (default: user cache dir) |
+| `--offline` | Answer only from the local cache, no network |
 | `-json` | Write results as JSON |
 | `--csv` | Write results as CSV |
 | `--sarif` | Write results as SARIF 2.1.0 |
